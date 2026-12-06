@@ -34,8 +34,8 @@ change.
   It avoids a second drag implementation and does not touch conversion.
 - **Files:** `ui/index.html`, `ui/app_common.js`, `ui/style.css`, `l2m_ui.py`,
   `dist/L2M.exe`, `dist/installer/L2M_Setup.exe`, `docs/*`.
-- **Commits:** `8f0162b` (release commit; local, not pushed or tagged). This
-  hash line is recorded by a docs-only follow-up commit.
+- **Commits:** `8f0162b` (release commit) and `3d1b1ff` (hash record). The
+  release was pushed and tagged `v1.2.2` on 2026-12-06.
 - **Verification:**
   - Source drag: window moved from `130,130` to `250,190` (dx=120, dy=60).
   - Packaged-exe drag: from `26,26` to `146,86` (dx=120, dy=60); the full UI

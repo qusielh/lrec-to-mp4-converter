@@ -1,7 +1,7 @@
 # State
 
 - **Profile:** product
-- **Last verified:** 2026-12-06 on the 1.2.2 build (source, packaged exe, and installer tested; release commit `8f0162b`; not pushed or tagged)
+- **Last verified:** 2026-12-06 on the 1.2.2 build (source, packaged exe, and installer tested; release commit `8f0162b`; published as tag `v1.2.2`)
 - **Overall status:** working
 
 Current truth only. History belongs in `WORKLOG.md`; rationale belongs in
@@ -94,15 +94,18 @@ belongs in `AUDIT.md`.
   file dialog through UI Automation; they are the authoritative end-to-end
   evidence. This is a test-harness distinction, not an app defect.
 
-## In progress
+## Published
 
-- The 1.2.2 release is built, verified, and committed locally as `8f0162b`.
-  Nothing has been pushed or tagged; those wait for explicit approval.
+- Version 1.2.2 is built, verified, committed (`8f0162b`, `3d1b1ff`), pushed
+  to `origin/main`, tagged `v1.2.2`, and published as a GitHub release with
+  the installer and standalone exe attached on 2026-12-06.
 
 ## Next actions
 
-1. Push `main` and create `v1.2.2` only after explicit approval.
-2. If approved, publish the release notes and attach the installer.
+1. No release-blocking work remains. Future audio/video work is gated by the
+   gap lab and validation plan in `ROADMAP.md`.
+2. Keep the published 1.2.2 release immutable; fix forward with a higher
+   version if a defect appears.
 
 ## Risks and constraints
 
@@ -132,4 +135,4 @@ belongs in `AUDIT.md`.
 - **Read first:** `INDEX.md`, then this file, then `PERFORMANCE.md` and
   `AUDIT.md`.
 - **Next command:** `python -m unittest discover -s tests -v`
-- **Blocked by:** nothing. A push or tag needs owner approval.
+- **Blocked by:** nothing. The 1.2.2 release is published and immutable.

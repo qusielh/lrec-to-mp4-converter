@@ -5,11 +5,13 @@ promoted. A published release is immutable; fix forward with a higher version.
 
 ## v1.2.2 - 2026-12-06
 
-- **Status:** built, verified, and committed locally on `main`; no tag, push,
-  or GitHub release yet.
-- **Tag:** `v1.2.2` (not created yet; do not create without explicit approval)
-- **Commits:** `8f0162b` (release commit; local). This hash line is recorded by
-  a docs-only follow-up commit.
+- **Status:** built, verified, and published on 2026-12-06 to the public
+  GitHub repository `qusielh/lrec-to-mp4-converter`. Release assets are the
+  installer and the standalone exe listed below.
+- **Tag:** `v1.2.2`, annotated, on the docs-publication commit that follows
+  `3d1b1ff`.
+- **Commits:** `8f0162b` (release commit) and `3d1b1ff` (hash record). This
+  docs-publication commit is the tagged tip.
 - **Changes:**
   - Hardened the parser against truncated, corrupt, and hostile recordings.
   - Prevented output and chat-log overwrites.
