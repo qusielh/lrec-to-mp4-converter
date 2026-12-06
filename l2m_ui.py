@@ -25,6 +25,13 @@ import l2m_engine as engine
 GITHUB_URL = "https://github.com/qusielh/lrec-to-mp4-converter"
 DEFAULT_SUPPORT = "https://l2m-platform.qusielh.workers.dev"
 
+# WebView2 keeps a disk cache for the local HTTP server. Without a changing
+# query string, an updated install can keep running last version's JavaScript:
+# the server sends the new file, but the browser answers from cache. Keep this
+# in step with the version in `version_info.txt` and `installer/L2M.iss`, and
+# with the `?v=` values in `ui/index.html`.
+APP_VERSION = "1.2.2"
+
 FROZEN = getattr(sys, "frozen", False)
 BASE = Path(sys._MEIPASS) if FROZEN else Path(__file__).resolve().parent
 UI_DIR = BASE / "ui"
@@ -50,7 +57,9 @@ def _config_file() -> str:
 
 def _load_config() -> dict:
     try:
-        with open(_config_file(), "r", encoding="utf-8") as fh:
+        # utf-8-sig accepts files written by older PowerShell/Notepad versions
+        # that prepend a BOM; plain utf-8 would treat the BOM as invalid JSON.
+        with open(_config_file(), "r", encoding="utf-8-sig") as fh:
             data = json.load(fh)
             return data if isinstance(data, dict) else {}
     except (OSError, ValueError):
@@ -58,11 +67,17 @@ def _load_config() -> dict:
 
 
 def _save_config(cfg: dict) -> None:
+    path = _config_file()
+    tmp = path + ".tmp"
     try:
-        with open(_config_file(), "w", encoding="utf-8") as fh:
+        with open(tmp, "w", encoding="utf-8", newline="\n") as fh:
             json.dump(cfg, fh, ensure_ascii=False, indent=2)
+        os.replace(tmp, path)
     except OSError:
-        pass
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
 
 
 # ----------------------------------------------------------------- clipboard
@@ -140,42 +155,32 @@ def _clipboard_get() -> str:
         return ""
 
 
-def _round_corners() -> None:
+def _window_hwnd(window) -> int:
+    """Return the real top-level HWND, or 0 when pywebview has not created it.
+
+    The window title is not an identifier: another application (or a second
+    instance) can use the same title, and dragging or rounding the wrong window
+    is worse than doing neither. pywebview exposes the WinForms handle on
+    ``window.native``, so the title is never used.
+    """
     if os.name != "nt":
+        return 0
+    try:
+        handle = getattr(getattr(window, "native", None), "Handle", None)
+        if handle is not None:
+            return int(handle.ToInt64())
+    except Exception:
+        pass
+    return 0
+
+
+def _round_window(hwnd: int) -> None:
+    if os.name != "nt" or not hwnd:
         return
     try:
-        u = ctypes.windll.user32
-        u.FindWindowW.restype = ctypes.c_void_p
-        hwnd = u.FindWindowW(None, "L2M")
-        if not hwnd:
-            return
         pref = ctypes.c_int(2)  # DWMWCP_ROUND
         ctypes.windll.dwmapi.DwmSetWindowAttribute(
             ctypes.c_void_p(hwnd), 33, ctypes.byref(pref), ctypes.sizeof(pref))
-    except Exception:
-        pass
-
-
-_WM_NCLBUTTONDOWN = 0x00A1
-_HTCAPTION = 2
-
-
-def _native_drag() -> None:
-    if os.name != "nt":
-        return
-    try:
-        u = ctypes.windll.user32
-        u.FindWindowW.restype = ctypes.c_void_p
-        u.FindWindowW.argtypes = [ctypes.c_wchar_p, ctypes.c_wchar_p]
-        u.ReleaseCapture.argtypes = []
-        u.SendMessageW.restype = ctypes.c_void_p
-        u.SendMessageW.argtypes = [ctypes.c_void_p, ctypes.c_uint,
-                                   ctypes.c_void_p, ctypes.c_void_p]
-        hwnd = u.FindWindowW(None, "L2M")
-        if not hwnd:
-            return
-        u.ReleaseCapture()
-        u.SendMessageW(hwnd, _WM_NCLBUTTONDOWN, ctypes.c_void_p(_HTCAPTION), None)
     except Exception:
         pass
 
@@ -184,10 +189,17 @@ def _native_drag() -> None:
 class Api:
     def __init__(self) -> None:
         cfg = _load_config()
-        self.lang = cfg.get("lang") or "ar"
-        self.add_dir = cfg.get("add_dir") or ""
-        self.convert_dir = cfg.get("convert_dir") or ""
-        self.support_url = cfg.get("support_url") or DEFAULT_SUPPORT
+        lang = cfg.get("lang")
+        self.lang = "en" if str(lang).lower().startswith("en") else "ar"
+        self.add_dir = cfg.get("add_dir") if isinstance(cfg.get("add_dir"), str) else ""
+        self.convert_dir = (cfg.get("convert_dir")
+                            if isinstance(cfg.get("convert_dir"), str) else "")
+        support = cfg.get("support_url")
+        # The config is a local text file; do not let a stray or edited value
+        # hand an arbitrary scheme (file:, javascript:) to the default browser.
+        self.support_url = (support if isinstance(support, str) and
+                            support.lower().startswith(("https://", "http://"))
+                            else DEFAULT_SUPPORT)
         self.files: list[dict] = []
         self.busy = False
         self.cancelled = False
@@ -310,6 +322,8 @@ class Api:
         return {"ok": True}
 
     def cancel(self):
+        if self.busy:
+            self._emit({"type": "status", "key": "st.stopping"})
         self.cancelled = True
         proc = engine.CURRENT.get("proc")
         if proc is not None:
@@ -329,67 +343,84 @@ class Api:
         return os.path.expanduser("~")
 
     def _run(self):
-        out_dir = self._out_dir()
-        jobs = list(self.files)
-        total = len(jobs)
-        used = set()
         ok = 0
         fail = 0
-        self._emit({"type": "clear-log"})
-        self._emit({"type": "outdir", "path": out_dir})
-        self._emit({"type": "busy", "on": True})
-        self._emit({"type": "status", "key": "st.starting"})
-        for i, job in enumerate(jobs):
+        out_dir = ""
+        try:
+            out_dir = self._out_dir()
+            jobs = list(self.files)
+            total = len(jobs)
+            used = set()
+            self._emit({"type": "clear-log"})
+            self._emit({"type": "outdir", "path": out_dir})
+            self._emit({"type": "busy", "on": True})
+            self._emit({"type": "status", "key": "st.starting"})
+            for i, job in enumerate(jobs):
+                if self.cancelled:
+                    break
+                self._emit({"type": "status", "key": "st.converting",
+                            "i": i + 1, "n": total})
+                self._emit({"type": "fstate", "index": i, "state": "active"})
+                base = job["name"]
+                n = 1
+                while True:
+                    candidate = base if n == 1 else "%s_%d" % (base, n)
+                    key = candidate.lower()
+                    mp4 = os.path.join(out_dir, candidate + ".mp4")
+                    txt = os.path.join(out_dir, candidate + ".txt")
+                    if (key not in used and not os.path.exists(mp4)
+                            and not os.path.exists(txt)):
+                        break
+                    n += 1
+                used.add(key)
+                out_path = os.path.join(out_dir, candidate + ".mp4")
+                self._emit({"type": "filetitle", "text": candidate + ".mp4"})
+                self._emit({"type": "progress", "frac": 0.0})
+                try:
+                    final_path = engine.convert_one(
+                        job["src"],
+                        out_path,
+                        lambda line: self._emit({"type": "log", "line": line}),
+                        lambda: self.cancelled,
+                        lambda f, rem: self._emit({"type": "progress", "frac": f}),
+                    )
+                    ok += 1
+                    self._emit({"type": "fstate", "index": i, "state": "done"})
+                    if (final_path and
+                            os.path.basename(final_path) != candidate + ".mp4"):
+                        self._emit({"type": "log", "line": "Saved as %s" %
+                                    os.path.basename(final_path)})
+                except engine.Cancelled:
+                    self._emit({"type": "fstate", "index": i, "state": ""})
+                    break
+                except Exception as exc:
+                    fail += 1
+                    self._emit({"type": "log", "line": "ERROR: %s" % exc})
+                    self._emit({"type": "fstate", "index": i, "state": "fail"})
+        except Exception as exc:
+            fail += 1
+            self._emit({"type": "log", "line": "ERROR: %s" % exc})
+        finally:
+            self._emit({"type": "progress",
+                        "frac": 1.0 if not self.cancelled else 0.0})
+            self._emit({"type": "filetitle", "text": ""})
             if self.cancelled:
-                break
-            self._emit({"type": "status", "key": "st.converting", "i": i + 1, "n": total})
-            self._emit({"type": "fstate", "index": i, "state": "active"})
-            base = job["name"]
-            candidate = base
-            n = 1
-            while candidate.lower() in used:
-                n += 1
-                candidate = "%s_%d" % (base, n)
-            used.add(candidate.lower())
-            out_path = os.path.join(out_dir, candidate + ".mp4")
-            self._emit({"type": "filetitle", "text": candidate + ".mp4"})
-            self._emit({"type": "progress", "frac": 0.0})
-            try:
-                engine.convert_one(
-                    job["src"],
-                    out_path,
-                    lambda line: self._emit({"type": "log", "line": line}),
-                    lambda: self.cancelled,
-                    lambda f, rem: self._emit({"type": "progress", "frac": f}),
-                )
-                ok += 1
-                self._emit({"type": "fstate", "index": i, "state": "done"})
-            except engine.Cancelled:
-                self._emit({"type": "fstate", "index": i, "state": ""})
-                break
-            except Exception as exc:
-                fail += 1
-                self._emit({"type": "log", "line": "ERROR: %s" % exc})
-                self._emit({"type": "fstate", "index": i, "state": "fail"})
-        self._emit({"type": "progress", "frac": 1.0 if not self.cancelled else 0.0})
-        self._emit({"type": "filetitle", "text": ""})
-
-        if self.cancelled:
-            self._emit({"type": "status", "key": "st.stopped"})
-            if ok or fail:
-                self._emit({"type": "toast", "key": "toast.stopped"})
-        else:
-            self._emit({"type": "status", "key": "st.alldone"})
-            if fail:
-                self._emit({"type": "toast", "key": "toast.failed",
-                            "ok": ok, "fail": fail, "kind": "bad"})
+                self._emit({"type": "status", "key": "st.stopped"})
+                if ok or fail:
+                    self._emit({"type": "toast", "key": "toast.stopped"})
             else:
-                self._emit({"type": "toast", "key": "toast.done", "ok": ok, "kind": "ok"})
-        self._emit({"type": "busy", "on": False})
-        self.busy = False
-        if ok:
-            self.convert_dir = out_dir
-            self._persist(convert_dir=out_dir)
+                self._emit({"type": "status", "key": "st.alldone"})
+                if fail:
+                    self._emit({"type": "toast", "key": "toast.failed",
+                                "ok": ok, "fail": fail, "kind": "bad"})
+                else:
+                    self._emit({"type": "toast", "key": "toast.done",
+                                "ok": ok, "kind": "ok"})
+            self.busy = False
+            self._emit({"type": "busy", "on": False})
+            if ok and out_dir:
+                self.convert_dir = out_dir
+                self._persist(convert_dir=out_dir)
 
     # ---- misc actions
     def choose_output_dir(self):
@@ -447,11 +478,34 @@ class Api:
             pass
         return True
 
+    def _shutdown(self, join_timeout: float = 3.0) -> None:
+        """Stop the encoder and wait for the conversion thread to unwind.
+
+        Without this, closing the window during a conversion leaves ffmpeg
+        running and leaves the temporary frame folder behind.
+        """
+        self.cancelled = True
+        proc = engine.CURRENT.get("proc")
+        if proc is not None:
+            try:
+                proc.kill()
+            except Exception:
+                pass
+        thread = self._thread
+        if (thread is not None and thread.is_alive()
+                and thread is not threading.current_thread()):
+            thread.join(timeout=join_timeout)
+
     def close(self):
+        self._shutdown()
         try:
             self._window.destroy()
         except Exception:
             os._exit(0)
+        return True
+
+    def on_window_closing(self):
+        self._shutdown(join_timeout=2.0)
         return True
 
     def copy_text(self, text):
@@ -460,75 +514,12 @@ class Api:
     def get_clipboard(self):
         return _clipboard_get()
 
-    def start_drag(self):
-        _native_drag()
-        return True
-
 # ------------------------------------------------------------------- launch
-def _enable_drag_region(window) -> bool:
-    """Turn on WebView2's native non-client region support so CSS
-    ``app-region: drag`` becomes a real title-bar drag (smooth, no per-move
-    JS->Python round trips). Returns True once applied."""
-    if os.name != "nt":
-        return False
-    try:
-        import clr  # noqa: F401
-        from System import Action  # type: ignore
-    except Exception:
-        return False
-
-    wv = getattr(getattr(window, "native", None), "webview", None)
-    if wv is None:
-        return False
-
-    state = {"ok": False}
-
-    def _apply():
-        try:
-            core = wv.CoreWebView2
-            if core is not None:
-                core.Settings.IsNonClientRegionSupportEnabled = True
-                state["ok"] = True
-        except Exception:
-            pass
-
-    try:
-        wv.Invoke(Action(_apply))
-    except Exception:
-        return False
-    return state["ok"]
-
-
-def _install_drag_region(window):
-    try:
-        import clr  # noqa: F401
-    except Exception:
-        return
-    for _ in range(60):
-        try:
-            if _enable_drag_region(window):
-                _tmark("drag native ON")
-                return
-        except Exception:
-            return
-        time.sleep(0.25)
-
-
-
 def _round_after_start(window):
     _tmark("after_start enter")
     time.sleep(0.4)
     _tmark("round+sleep done")
-    if os.name == "nt":
-        try:
-            hwnd = ctypes.windll.user32.FindWindowW(None, "L2M")
-            if hwnd:
-                pref = ctypes.c_int(2)
-                ctypes.windll.dwmapi.DwmSetWindowAttribute(
-                    ctypes.c_void_p(hwnd), 33, ctypes.byref(pref), ctypes.sizeof(pref))
-        except Exception:
-            pass
-    threading.Thread(target=_install_drag_region, args=(window,), daemon=True).start()
+    _round_window(_window_hwnd(window))
 
 
 def main():
@@ -545,7 +536,7 @@ def main():
     if not index.exists():
         sys.stderr.write("L2M: missing front end %s\n" % index)
         raise SystemExit(2)
-    url = str(index)
+    url = str(index) + "?v=" + APP_VERSION
     window = webview.create_window(
         "L2M",
         url=url,
@@ -559,6 +550,7 @@ def main():
         text_select=False,
     )
     api._window = window
+    window.events.closing += api.on_window_closing
     _mark("create_window()")
     webview.start(_round_after_start, window, gui="edgechromium",
                   private_mode=False,

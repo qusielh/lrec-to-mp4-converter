@@ -216,9 +216,8 @@ body { display: flex; }
 #btn-close { padding: 8px 12px; }
 .drag {
   display: flex; align-items: center; gap: 14px; flex: 1; min-width: 0; height: 100%;
-  app-region: drag; -webkit-app-region: drag;
+  user-select: none;
 }
-.tb-actions, .tb, button, input, select, textarea, a { app-region: no-drag; -webkit-app-region: no-drag; }
 
 main { flex: 1; display: flex; flex-direction: column; padding: 16px 22px 18px; min-height: 0; }
 

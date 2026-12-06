@@ -72,7 +72,9 @@ const state = {
   lang: "ar",
   files: [],
   busy: false,
-  outDir: ""
+  outDir: "",
+  status: null,
+  marks: {}
 };
 
 /* Edition hook for the small amount of edition-specific UI wiring. */
@@ -102,6 +104,18 @@ function updateOutputButton() {
   bo.title = state.outDir || label;
 }
 
+/* The status is kept as a key + parameters, not as finished text, so
+   switching language mid-conversion re-renders it in the new language. */
+function applyStatus() {
+  var el = $("status");
+  if (!el) return;
+  el.textContent = state.status ? t(state.status.key, state.status.params) : "";
+}
+function setStatus(key, params) {
+  state.status = key ? { key: key, params: params || {} } : null;
+  applyStatus();
+}
+
 /* ---------- api bridge ---------- */
 async function apiCall(name) {
   var args = Array.prototype.slice.call(arguments, 1);
@@ -129,6 +143,7 @@ function applyLang() {
   var bs = $("btn-support");
   if (bs) bs.title = t("support.title");
   updateOutputButton();
+  applyStatus();
   updateDynamic();
   renderFiles();
 }
@@ -156,7 +171,7 @@ function renderFiles() {
     row.dataset.index = String(i);
 
     var dot = document.createElement("span");
-    dot.className = "dot";
+    dot.className = "dot" + (state.marks[i] ? " " + state.marks[i] : "");
     dot.dataset.role = "dot";
 
     var input = document.createElement("input");
@@ -191,6 +206,7 @@ function renderFiles() {
 }
 
 function markFile(index, cls) {
+  state.marks[index] = cls || "";
   var row = document.querySelector('.row[data-index="' + index + '"]');
   if (!row) return;
   var dot = row.querySelector('[data-role="dot"]');
@@ -201,14 +217,26 @@ function markFile(index, cls) {
 }
 
 function clearMarks() {
+  state.marks = {};
   document.querySelectorAll('[data-role="dot"]').forEach(function (d) { d.className = "dot"; });
 }
 
 /* ---------- log ---------- */
+/* Append one row instead of re-serialising the whole log, and keep the DOM
+   bounded across repeated conversions. */
+const LOG_LIMIT = 400;
 function appendLog(line) {
   var log = $("log");
-  log.textContent += (log.textContent ? "\n" : "") + line;
-  log.scrollTop = log.scrollHeight;
+  if (!log) return;
+  var atBottom = log.scrollTop + log.clientHeight >= log.scrollHeight - 24;
+  var row = document.createElement("div");
+  row.className = "logline";
+  row.textContent = line;
+  log.appendChild(row);
+  while (log.childElementCount > LOG_LIMIT) {
+    log.removeChild(log.firstElementChild);
+  }
+  if (atBottom) log.scrollTop = log.scrollHeight;
 }
 function clearLog() { $("log").textContent = ""; }
 
@@ -249,13 +277,21 @@ function onRename(i, input) {
 function onRemove(i) {
   if (state.busy) return;
   apiCall("remove_file", i).then(function (files) {
-    if (Array.isArray(files)) { state.files = files; renderFiles(); }
+    if (Array.isArray(files)) {
+      state.files = files;
+      clearMarks();
+      renderFiles();
+    }
   });
 }
 function onAdd() {
   if (state.busy) return;
   apiCall("add_files").then(function (files) {
-    if (Array.isArray(files)) { state.files = files; renderFiles(); }
+    if (Array.isArray(files)) {
+      state.files = files;
+      clearMarks();
+      renderFiles();
+    }
   });
 }
 function onClear() {
@@ -274,13 +310,22 @@ function onConvert() {
   }
   clearMarks();
   apiCall("start").then(function (res) {
+    if (res && res.ok) {
+      setBusy(true);
+      kickPoll();
+      return;
+    }
     if (res && res.ok === false) {
       var reason = res.reason || "toast.nofiles";
       if (reason !== "busy") showToast(t(reason), "bad");
     }
   });
 }
-function onStop() { apiCall("cancel"); }
+function onStop() {
+  if (state.busy) setStatus("st.stopping");
+  apiCall("cancel");
+  kickPoll();
+}
 function onOpenFolder() { apiCall("open_folder"); }
 function onChooseOutput() {
   if (state.busy) return;
@@ -338,7 +383,7 @@ function handleEvent(ev) {
   switch (ev.type) {
     case "log": appendLog(ev.line); break;
     case "clear-log": clearLog(); break;
-    case "status": $("status").textContent = t(ev.key, ev); break;
+    case "status": setStatus(ev.key, ev); break;
     case "progress": {
       var f = Math.max(0, Math.min(1, Number(ev.frac) || 0));
       $("bar").style.width = (f * 100).toFixed(1) + "%";
@@ -366,9 +411,24 @@ function handleEvent(ev) {
   }
 }
 
+/* Poll fast only while work is running; an idle window should not wake the
+   WebView bridge several times per second. */
+var pollTimer = null;
 async function poll() {
+  if (pollTimer) {
+    clearTimeout(pollTimer);
+    pollTimer = null;
+  }
   var evs = await apiCall("poll_events");
   if (Array.isArray(evs)) evs.forEach(handleEvent);
+  schedulePoll(state.busy ? 140 : 700);
+}
+function schedulePoll(delay) {
+  if (pollTimer) clearTimeout(pollTimer);
+  pollTimer = setTimeout(poll, delay);
+}
+function kickPoll() {
+  if (booted) schedulePoll(30);
 }
 
 /* ---------- boot ---------- */
@@ -402,7 +462,7 @@ function startApp(info) {
   requestAnimationFrame(function () {
     requestAnimationFrame(function () { setTimeout(hideSplash, 200); });
   });
-  setInterval(poll, 150);
+  schedulePoll(80);
 }
 
 async function boot() {
@@ -428,11 +488,14 @@ async function boot() {
 function bind() {
   var dragbar = $("dragbar");
   if (dragbar) {
+    /* pywebview owns the drag itself through the ``pywebview-drag-region``
+       class: its bundled handler moves the window with SetWindowPos as the
+       pointer moves. Do not also start a Win32 move loop -- WebView2 keeps
+       mouse capture, so the loop never receives the move events and the
+       window freezes under the pointer. */
     dragbar.addEventListener("mousedown", function (ev) {
       if (ev.button !== 0) return;
-      ev.preventDefault();
       document.body.classList.add("dragging");
-      apiCall("start_drag");
     });
   }
   window.addEventListener("mouseup", function () {
