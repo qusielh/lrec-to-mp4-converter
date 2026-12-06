@@ -98,7 +98,8 @@ belongs in `AUDIT.md`.
 
 - Version 1.2.2 is built, verified, committed (`8f0162b`, `3d1b1ff`), pushed
   to `origin/main`, tagged `v1.2.2`, and published as a GitHub release with
-  the installer and standalone exe attached on 2026-12-06.
+  the installer and standalone exe attached on 2026-12-06:
+  https://github.com/qusielh/lrec-to-mp4-converter/releases/tag/v1.2.2
 
 ## Next actions
 

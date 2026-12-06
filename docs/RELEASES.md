@@ -6,8 +6,9 @@ promoted. A published release is immutable; fix forward with a higher version.
 ## v1.2.2 - 2026-12-06
 
 - **Status:** built, verified, and published on 2026-12-06 to the public
-  GitHub repository `qusielh/lrec-to-mp4-converter`. Release assets are the
-  installer and the standalone exe listed below.
+  GitHub repository `qusielh/lrec-to-mp4-converter` at
+  https://github.com/qusielh/lrec-to-mp4-converter/releases/tag/v1.2.2.
+  Release assets are the installer and the standalone exe listed below.
 - **Tag:** `v1.2.2`, annotated, on the docs-publication commit that follows
   `3d1b1ff`.
 - **Commits:** `8f0162b` (release commit) and `3d1b1ff` (hash record). This
