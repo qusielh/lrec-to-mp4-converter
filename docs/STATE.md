@@ -1,7 +1,7 @@
 # State
 
 - **Profile:** product
-- **Last verified:** 2026-12-06 on the 1.2.2 build (source, packaged exe, and installer tested; commit pending; HEAD `6ad60e8`)
+- **Last verified:** 2026-12-06 on the 1.2.2 build (source, packaged exe, and installer tested; release commit `8f0162b`; not pushed or tagged)
 - **Overall status:** working
 
 Current truth only. History belongs in `WORKLOG.md`; rationale belongs in
@@ -96,15 +96,13 @@ belongs in `AUDIT.md`.
 
 ## In progress
 
-- The 1.2.2 release is built and verified. The only remaining step is the
-  atomic commit; nothing has been pushed or tagged. The tag and push wait for
-  explicit approval.
+- The 1.2.2 release is built, verified, and committed locally as `8f0162b`.
+  Nothing has been pushed or tagged; those wait for explicit approval.
 
 ## Next actions
 
-1. Run the final regression/syntax checks and `git diff --check`.
-2. Commit the audit and release notes atomically. Do not push or tag without
-   explicit instruction.
+1. Push `main` and create `v1.2.2` only after explicit approval.
+2. If approved, publish the release notes and attach the installer.
 
 ## Risks and constraints
 
@@ -134,4 +132,4 @@ belongs in `AUDIT.md`.
 - **Read first:** `INDEX.md`, then this file, then `PERFORMANCE.md` and
   `AUDIT.md`.
 - **Next command:** `python -m unittest discover -s tests -v`
-- **Blocked by:** nothing for the commit. A push or tag needs owner approval.
+- **Blocked by:** nothing. A push or tag needs owner approval.

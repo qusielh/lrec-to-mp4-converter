@@ -3,10 +3,13 @@
 Newest first. Each entry matches a tag and lists the commits that were
 promoted. A published release is immutable; fix forward with a higher version.
 
-## v1.2.2 - 2026-12-06 - built and verified, commit pending
+## v1.2.2 - 2026-12-06
 
+- **Status:** built, verified, and committed locally on `main`; no tag, push,
+  or GitHub release yet.
 - **Tag:** `v1.2.2` (not created yet; do not create without explicit approval)
-- **Commits:** uncommitted at the time of writing; HEAD is `6ad60e8`
+- **Commits:** `8f0162b` (release commit; local). This hash line is recorded by
+  a docs-only follow-up commit.
 - **Changes:**
   - Hardened the parser against truncated, corrupt, and hostile recordings.
   - Prevented output and chat-log overwrites.

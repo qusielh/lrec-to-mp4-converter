@@ -34,7 +34,8 @@ change.
   It avoids a second drag implementation and does not touch conversion.
 - **Files:** `ui/index.html`, `ui/app_common.js`, `ui/style.css`, `l2m_ui.py`,
   `dist/L2M.exe`, `dist/installer/L2M_Setup.exe`, `docs/*`.
-- **Commits:** uncommitted. HEAD is `6ad60e8`.
+- **Commits:** `8f0162b` (release commit; local, not pushed or tagged). This
+  hash line is recorded by a docs-only follow-up commit.
 - **Verification:**
   - Source drag: window moved from `130,130` to `250,190` (dx=120, dy=60).
   - Packaged-exe drag: from `26,26` to `146,86` (dx=120, dy=60); the full UI
@@ -59,8 +60,7 @@ change.
     `textwrap`.
   - `python -m unittest discover -s tests -v` (14 pass), `py_compile`,
     `node --check`, and `git diff --check` pass.
-- **Follow-ups:** commit the audit atomically. Do not push or tag without
-  explicit instruction.
+- **Follow-ups:** push and tag only after explicit instruction.
 - **Source:** direct session work, 2026-12-06 [verified]
 
 ## 2026-12-06 - End-to-end audit, hardening, and 1.2.2
