@@ -1,7 +1,7 @@
 # State
 
 - **Profile:** product
-- **Last verified:** 2026-12-28 on the 1.3.0 build (headless UI harness 356/356, real-window audit 375/375, 14 unit tests, packaged exe and installer smoke 70/70; release commit `f16e192`; not pushed or tagged)
+- **Last verified:** 2026-12-28 on the 1.3.0 build (headless UI harness 356/356, real-window audit 375/375, 14 unit tests, packaged exe and installer smoke 70/70; release commit `f16e192`, hash record `1d68e8d`; published as tag `v1.3.0`)
 - **Overall status:** working
 
 Current truth only. History belongs in `WORKLOG.md`; rationale belongs in
@@ -151,21 +151,20 @@ belongs in `AUDIT.md`.
   docs commits `3d1b1ff` and `29aa74b` (tag `v1.2.2`), with `b00de76` linking
   the published release. Release URL:
   https://github.com/qusielh/lrec-to-mp4-converter/releases/tag/v1.2.2
-- Version 1.3.0 is built, verified, and committed locally as `f16e192` on
-  `main` as of 2026-12-28. Nothing is pushed or tagged yet; this hash line is
-  recorded by a docs-only follow-up commit. The tag, push, and release
-  publication wait for explicit approval.
+- Version 1.3.0 is built, verified, and committed (`f16e192` release commit,
+  `1d68e8d` hash record), pushed to `origin/main`, tagged `v1.3.0`, and
+  published as a GitHub release with `L2M_Setup.exe`, `L2M.exe`, and
+  `SHA256SUMS.txt` on 2026-12-28 at 22:00:54 UTC (2026-12-29 01:00 local):
+  https://github.com/qusielh/lrec-to-mp4-converter/releases/tag/v1.3.0
 
 ## Next actions
 
-1. Push `main`, tag `v1.3.0` on the hash-record docs commit, and publish the
-   GitHub release with `L2M_Setup.exe`, `L2M.exe`, and `SHA256SUMS.txt` after
-   explicit approval; update the GitHub repository description to drop "Free".
-2. Ask the owner to visually confirm the redesigned UI, the four recaptured
-   screenshots, and the packaged app; automated checks do not replace that.
-3. Keep the published 1.2.2 release immutable; fix forward with a higher
-   version if a defect appears. Future audio/video work is gated by the gap lab
-   and validation plan in `ROADMAP.md`.
+1. No release-blocking work remains. Ask the owner to visually confirm the
+   redesigned UI, the four recaptured screenshots, and the packaged app;
+   automated checks do not replace that.
+2. Keep the published 1.2.2 and 1.3.0 releases immutable; fix forward with a
+   higher version if a defect appears. Future audio/video work is gated by the
+   gap lab and validation plan in `ROADMAP.md`.
 
 ## Risks and constraints
 
@@ -204,5 +203,4 @@ belongs in `AUDIT.md`.
 - **Read first:** `INDEX.md`, then this file, then `DECISIONS.md` (ADR-0011 and
   ADR-0012 for the 1.3.0 changes).
 - **Next command:** `python -m unittest discover -s tests -v`
-- **Blocked by:** nothing for development. The 1.3.0 push, tag, and release
-  publication await explicit approval and are the remaining steps.
+- **Blocked by:** nothing. The 1.3.0 release is published and immutable.

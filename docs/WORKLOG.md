@@ -57,8 +57,11 @@ change.
   `docs/RELEASES.md`, `docs/SECURITY.md`, `docs/DEVNOTES.md`,
   `docs/INDEX.md`. Build outputs `dist/L2M.exe` and
   `dist/installer/L2M_Setup.exe` were rebuilt but are not committed.
-- **Commits:** `f16e192` (release commit; local, not pushed or tagged). This
-  hash line is recorded by a docs-only follow-up commit.
+- **Commits:** `f16e192` (release commit), `1d68e8d` (hash record), and the
+  docs release-link commit (not tagged). `main` was pushed to `origin/main`,
+  tag `v1.3.0` was created on `1d68e8d`, and the release was published on
+  2026-12-28 at 22:00:54 UTC (2026-12-29 01:00 local) at
+  https://github.com/qusielh/lrec-to-mp4-converter/releases/tag/v1.3.0.
 - **Verification:**
   - `python -m unittest discover -s tests -v` 14 tests OK;
     `python -m py_compile l2m_engine.py l2m_ui.py l2m_cli.py`,
@@ -98,11 +101,22 @@ change.
     (hash matches `dist/L2M.exe`).
   - README word check: zero matches for banned words; all relative links
     resolve.
-- **Follow-ups:** commit, push, tag `v1.3.0`, and publish the GitHub release
-  with `L2M_Setup.exe`, `L2M.exe`, and `SHA256SUMS.txt` after explicit
-  approval; update the GitHub repository description to drop "Free"; ask the
-  owner to visually confirm the redesign, screenshots, and packaged app; keep
-  the published 1.2.2 release immutable.
+  - Published release `v1.3.0` (id 501231588, published 2026-12-28 at
+    22:00:54 UTC, 2026-12-29 01:00 local): GitHub lists `L2M_Setup.exe`
+    28,739,756 bytes
+    `sha256:0f620b41c273ba487dc8bed2a5d69dc4dbc2ce29a400f5beb0d922972b41c032`,
+    `L2M.exe` 26,907,231 bytes
+    `sha256:d54698c5c273743385e762fab29ff18f4abb2af7ddb96eacb7b8d48d62c63895`,
+    and `SHA256SUMS.txt` 154 bytes
+    `sha256:feb83472b1a86194c8faa3d0cdedaf9adf9664d9787d02a76f506eddc933b1f7`,
+    matching the local files; the release body (4350 chars) equals the local
+    notes. `L2M.exe` uploaded via `masked vpn curl --http1.1` (HTTP 201,
+    1233 s); `L2M_Setup.exe` uploaded on the 2026-12-29 00:39 round, attempt 2
+    (HTTP 201, 697 s). The repository description was updated to "Windows
+    desktop app that converts Linktivity .lrec lecture recordings to MP4".
+- **Follow-ups:** ask the owner to visually confirm the redesigned UI, the
+  four recaptured screenshots, and the packaged app; keep the published 1.2.2
+  and 1.3.0 releases immutable.
 - **Source:** direct session work, 2026-12-28 [verified]
 
 ## 2026-12-06 - Window drag root cause and 1.2.2 release build

@@ -5,11 +5,15 @@ promoted. A published release is immutable; fix forward with a higher version.
 
 ## v1.3.0 - 2026-12-28
 
-- **Status:** built, verified, and committed locally on `main` as `f16e192`
-  on 2026-12-28; no tag, push, or GitHub release yet.
-- **Tag:** `v1.3.0` (not created yet; do not create without explicit approval)
-- **Commits:** `f16e192` (release commit; local). This hash line is recorded by
-  a docs-only follow-up commit.
+- **Status:** built, verified, and published on 2026-12-28 at 22:00:54 UTC
+  (2026-12-29 01:00 local) to the public GitHub repository
+  `qusielh/lrec-to-mp4-converter` at
+  https://github.com/qusielh/lrec-to-mp4-converter/releases/tag/v1.3.0.
+  Release assets are `L2M_Setup.exe`, `L2M.exe`, and `SHA256SUMS.txt`.
+- **Tag:** `v1.3.0`, annotated (tag object `2127d1b`), on `1d68e8d` (the
+  hash-record commit that follows release commit `f16e192`).
+- **Commits:** `f16e192` (release commit), `1d68e8d` (hash record; tagged
+  tip), and the docs release-link commit (not tagged).
 - **Changes:**
   - Redesigned the interface: vivid dark shell with layered
     indigo/cyan/violet/mint radial gradients, a spectrum top hairline, crisp
@@ -117,6 +121,19 @@ promoted. A published release is immutable; fix forward with a higher version.
     Silent install created the expected Start Menu shortcut, did not create a
     desktop shortcut by default, and registered the uninstall key with
     `DisplayVersion 1.3.0`.
+  - **Published assets:** GitHub reports the uploaded files with sizes and
+    digests matching the local files: `L2M_Setup.exe` 28,739,756 bytes
+    `sha256:0f620b41c273ba487dc8bed2a5d69dc4dbc2ce29a400f5beb0d922972b41c032`,
+    `L2M.exe` 26,907,231 bytes
+    `sha256:d54698c5c273743385e762fab29ff18f4abb2af7ddb96eacb7b8d48d62c63895`,
+    and `SHA256SUMS.txt` 154 bytes
+    `sha256:feb83472b1a86194c8faa3d0cdedaf9adf9664d9787d02a76f506eddc933b1f7`.
+    Direct `gh release upload` stalled on the slow uplink (HTTP 408 /
+    connection reset), so the assets were uploaded with `curl --http1.1`
+    through the Proton VPN egress (`masked vpn`); the installer landed on the
+    2026-12-29 00:39 round, attempt 2 (697 s). The draft was published with
+    `gh release edit v1.3.0 --draft=false --latest --verify-tag`, and the
+    GitHub repository description was changed to drop "Free".
   - **Canonical copy:** `C:\Users\Qusie\Desktop\L2M\L2M.exe` replaced with the
     same 1.3.0 build (SHA-256
     `D54698C5C273743385E762FAB29FF18F4ABB2AF7DDB96EACB7B8D48D62C63895`,

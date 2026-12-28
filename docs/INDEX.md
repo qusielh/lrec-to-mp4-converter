@@ -2,7 +2,7 @@
 
 - **Profile:** product
 - **Status:** working
-- **Last verified:** 2026-12-28 @ `f16e192` (1.3.0 release commit; not pushed or tagged) plus the 1.3.0 audit and packaged build
+- **Last verified:** 2026-12-28 @ `f16e192` plus the 1.3.0 audit and packaged build; release commit `f16e192`, hash record `1d68e8d`; published as tag `v1.3.0`
 - **Repository:** `C:\Users\Qusie\Desktop\L2M\lrec-to-mp4-converter` - https://github.com/qusielh/lrec-to-mp4-converter
 - **Audience:** the maintainer, contributors, and anyone reviewing a release
 
