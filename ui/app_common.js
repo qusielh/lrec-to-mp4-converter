@@ -1,10 +1,9 @@
 /* L2M - shared UI core.
-   Contains the mechanics used by the free desktop app: file list, conversion
-   controls, log, events and the boot handshake. */
+   File list, conversion controls, log, events and the boot handshake. */
 "use strict";
 
 /* ---------- i18n ---------- */
-/* Common strings. Edition files merge their own keys into I18N. */
+/* Common strings. `app.js` merges the app-specific keys into I18N. */
 const I18N = { en: {}, ar: {} };
 
 function mergeI18n(dict) {
@@ -24,7 +23,17 @@ mergeI18n({
     stop: "Stop",
     openfolder: "Open folder",
     outputfolder: "Change output folder",
+    minimize: "Minimize",
+    close: "Close",
+    outputname: "Output file name",
+    remove: "Remove",
     activity: "Activity",
+    stages: "Conversion stages",
+    "stage.read": "Read",
+    "stage.render": "Frames",
+    "stage.audio": "Audio",
+    "stage.encode": "Encode",
+    "log.empty": "Stage details appear here while L2M works.",
     empty: "No recordings yet. Click \u201c+ Add files\u201d to begin.",
     "st.starting": "Starting",
     "st.converting": "Converting {i} of {n}",
@@ -49,7 +58,17 @@ mergeI18n({
     "stop": "إيقاف",
     "openfolder": "فتح المجلد",
     "outputfolder": "تغيير مجلد الإخراج",
+    "minimize": "تصغير",
+    "close": "إغلاق",
+    "outputname": "اسم ملف الإخراج",
+    "remove": "إزالة",
     "activity": "النشاط",
+    "stages": "مراحل التحويل",
+    "stage.read": "قراءة",
+    "stage.render": "الإطارات",
+    "stage.audio": "الصوت",
+    "stage.encode": "الترميز",
+    "log.empty": "تظهر تفاصيل المراحل هنا أثناء العمل.",
     "empty": "لا توجد تسجيلات بعد. اضغط «إضافة ملفات» للبدء.",
     "st.starting": "جارٍ البدء",
     "st.converting": "جارٍ تحويل {i} من {n}",
@@ -77,14 +96,6 @@ const state = {
   marks: {}
 };
 
-/* Edition hook for the small amount of edition-specific UI wiring. */
-const EDITION = {
-  id: "free",
-  bind: function () {},
-  applyDynamic: function () {},
-  onBoot: function () {}
-};
-
 const $ = function (id) { return document.getElementById(id); };
 
 function t(key, params) {
@@ -109,7 +120,11 @@ function updateOutputButton() {
 function applyStatus() {
   var el = $("status");
   if (!el) return;
-  el.textContent = state.status ? t(state.status.key, state.status.params) : "";
+  var key = state.status ? state.status.key : "";
+  el.textContent = key ? t(key, state.status.params) : "";
+  /* CSS colors the status by state (done, working) through this key. */
+  if (key) el.dataset.key = key;
+  else delete el.dataset.key;
 }
 function setStatus(key, params) {
   state.status = key ? { key: key, params: params || {} } : null;
@@ -134,16 +149,24 @@ function applyLang() {
   document.querySelectorAll("[data-i18n]").forEach(function (el) {
     el.textContent = t(el.getAttribute("data-i18n"));
   });
+  document.querySelectorAll("[data-i18n-title]").forEach(function (el) {
+    var label = t(el.getAttribute("data-i18n-title"));
+    el.title = label;
+    el.setAttribute("aria-label", label);
+  });
   var sub = $("subtitle");
   if (sub) sub.textContent = t("subtitle");
   var bl = $("btn-lang");
   if (bl) bl.textContent = state.lang === "ar" ? "English" : "العربية";
   var ba = $("btn-add");
   if (ba) ba.textContent = t("add");
-  var bs = $("btn-support");
-  if (bs) bs.title = t("support.title");
+  var stagesEl = $("stages");
+  if (stagesEl) stagesEl.setAttribute("aria-label", t("stages"));
+  var logEl = $("log");
+  if (logEl) logEl.setAttribute("data-empty", t("log.empty"));
   updateOutputButton();
   applyStatus();
+  applyToast();
   updateDynamic();
   renderFiles();
 }
@@ -151,7 +174,6 @@ function applyLang() {
 function updateDynamic() {
   var sp = $("splash-text");
   if (sp) sp.textContent = t("loading");
-  EDITION.applyDynamic();
 }
 
 function renderFiles() {
@@ -161,7 +183,32 @@ function renderFiles() {
   if (!state.files.length) {
     var d = document.createElement("div");
     d.className = "empty";
-    d.textContent = t("empty");
+    /* A quiet recording-frame mark gives the empty list a focal point. */
+    var icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    icon.setAttribute("viewBox", "0 0 24 24");
+    icon.setAttribute("fill", "none");
+    icon.setAttribute("stroke", "currentColor");
+    icon.setAttribute("stroke-width", "1.6");
+    icon.setAttribute("stroke-linecap", "round");
+    icon.setAttribute("stroke-linejoin", "round");
+    icon.setAttribute("aria-hidden", "true");
+    var frame = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+    frame.setAttribute("x", "3");
+    frame.setAttribute("y", "5");
+    frame.setAttribute("width", "18");
+    frame.setAttribute("height", "14");
+    frame.setAttribute("rx", "3");
+    var play = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    play.setAttribute("d", "M10 9.2v5.6l4.6-2.8L10 9.2Z");
+    play.setAttribute("fill", "currentColor");
+    play.setAttribute("stroke", "none");
+    icon.appendChild(frame);
+    icon.appendChild(play);
+    var label = document.createElement("span");
+    label.className = "empty-text";
+    label.textContent = t("empty");
+    d.appendChild(icon);
+    d.appendChild(label);
     list.appendChild(d);
     return;
   }
@@ -169,15 +216,18 @@ function renderFiles() {
     var row = document.createElement("div");
     row.className = "row";
     row.dataset.index = String(i);
+    if (state.marks[i]) row.classList.add("is-" + state.marks[i]);
 
     var dot = document.createElement("span");
     dot.className = "dot" + (state.marks[i] ? " " + state.marks[i] : "");
     dot.dataset.role = "dot";
+    dot.setAttribute("aria-hidden", "true");
 
     var input = document.createElement("input");
     input.type = "text";
     input.value = name;
     input.spellcheck = false;
+    input.setAttribute("aria-label", t("outputname"));
     input.addEventListener("change", function () { onRename(i, input); });
     input.addEventListener("keydown", function (e) {
       if (e.key === "Enter") { input.blur(); }
@@ -191,6 +241,8 @@ function renderFiles() {
     rm.className = "rm";
     rm.type = "button";
     rm.textContent = "\u2715";
+    rm.title = t("remove");
+    rm.setAttribute("aria-label", t("remove"));
     rm.addEventListener("click", function () { onRemove(i); });
 
     row.appendChild(dot);
@@ -214,53 +266,181 @@ function markFile(index, cls) {
   dot.className = "dot";
   void dot.offsetWidth;
   if (cls) dot.classList.add(cls);
+  row.classList.remove("is-active", "is-done", "is-fail");
+  if (cls) row.classList.add("is-" + cls);
 }
 
 function clearMarks() {
   state.marks = {};
   document.querySelectorAll('[data-role="dot"]').forEach(function (d) { d.className = "dot"; });
+  document.querySelectorAll("#list .row").forEach(function (r) {
+    r.classList.remove("is-active", "is-done", "is-fail");
+  });
+}
+
+/* ---------- conversion stages ---------- */
+/* The log is the engine's single source of truth for progress; mirror its
+   phase lines into four pipeline nodes (Read -> Frames -> Audio -> Encode)
+   so each run visibly lights up its current stage and leaves done stages
+   checked, without adding any new engine calls or language-dependent text. */
+const STAGE_ORDER = ["read", "render", "audio", "encode"];
+const stageState = { done: {}, active: "", failed: "", halted: "" };
+
+function renderStages() {
+  var wrap = $("stages");
+  if (!wrap) return;
+  STAGE_ORDER.forEach(function (name) {
+    var el = wrap.querySelector('.stage[data-stage="' + name + '"]');
+    if (!el) return;
+    el.classList.toggle("done", !!stageState.done[name]);
+    el.classList.toggle("active", stageState.active === name);
+    el.classList.toggle("fail", stageState.failed === name);
+    el.classList.toggle("halted", stageState.halted === name);
+    if (stageState.active === name) el.setAttribute("aria-current", "step");
+    else el.removeAttribute("aria-current");
+  });
+  var links = wrap.querySelectorAll(".stage-link");
+  for (var i = 0; i < links.length && i < STAGE_ORDER.length - 1; i++) {
+    var here = STAGE_ORDER[i];
+    var next = STAGE_ORDER[i + 1];
+    var lit = !!stageState.done[here] &&
+      (!!stageState.done[next] || stageState.active === next ||
+       stageState.failed === next || stageState.halted === next);
+    links[i].classList.toggle("lit", lit);
+  }
+}
+
+function resetStages() {
+  stageState.done = {};
+  stageState.active = "";
+  stageState.failed = "";
+  stageState.halted = "";
+  renderStages();
+}
+
+function activateStage(name) {
+  var idx = STAGE_ORDER.indexOf(name);
+  if (idx < 0) return;
+  if (name === "read") stageState.done = {};
+  for (var i = 0; i < idx; i++) stageState.done[STAGE_ORDER[i]] = true;
+  stageState.active = name;
+  stageState.failed = "";
+  stageState.halted = "";
+  renderStages();
+}
+
+function finishStages() {
+  STAGE_ORDER.forEach(function (name) { stageState.done[name] = true; });
+  stageState.active = "";
+  stageState.failed = "";
+  stageState.halted = "";
+  renderStages();
+}
+
+function failStage() {
+  if (stageState.active) {
+    stageState.failed = stageState.active;
+    stageState.active = "";
+    stageState.halted = "";
+    renderStages();
+  }
+}
+
+function haltStage() {
+  if (stageState.active) {
+    stageState.halted = stageState.active;
+    stageState.active = "";
+    renderStages();
+  }
+}
+
+function noteStageFromLog(line) {
+  if (/^Reading /.test(line)) { resetStages(); activateStage("read"); }
+  else if (/^Saving screen changes/.test(line)) activateStage("render");
+  else if (/^Decoding audio/.test(line)) activateStage("audio");
+  else if (/^Writing MP4/.test(line)) activateStage("encode");
+  else if (/^Done:/.test(line)) finishStages();
+  else if (/^ERROR:/.test(line)) failStage();
 }
 
 /* ---------- log ---------- */
 /* Append one row instead of re-serialising the whole log, and keep the DOM
-   bounded across repeated conversions. */
+   bounded across repeated conversions. Each line gets a kind so the console
+   can color the phase lines and quiet the indented detail lines. */
 const LOG_LIMIT = 400;
+function logKind(line) {
+  if (/^ERROR:/.test(line)) return "error";
+  if (/^Chat log failed:/.test(line)) return "warn";
+  if (/^Reading /.test(line)) return "read";
+  if (/^Saving screen changes/.test(line)) return "render";
+  if (/^  \d+ screen changes/.test(line)) return "detail";
+  if (/^Decoding audio/.test(line)) return "audio";
+  if (/^Writing MP4/.test(line)) return "encode";
+  if (/^Done:/.test(line)) return "done";
+  if (/^Chat log:/.test(line)) return "ok";
+  if (/^Saved as /.test(line)) return "warn";
+  return "info";
+}
 function appendLog(line) {
   var log = $("log");
   if (!log) return;
   var atBottom = log.scrollTop + log.clientHeight >= log.scrollHeight - 24;
   var row = document.createElement("div");
   row.className = "logline";
+  row.dataset.kind = logKind(line);
   row.textContent = line;
   log.appendChild(row);
   while (log.childElementCount > LOG_LIMIT) {
     log.removeChild(log.firstElementChild);
   }
   if (atBottom) log.scrollTop = log.scrollHeight;
+  noteStageFromLog(line);
 }
-function clearLog() { $("log").textContent = ""; }
+function clearLog() {
+  var log = $("log");
+  if (log) log.textContent = "";
+  resetStages();
+}
 
 /* ---------- toast ---------- */
+/* A toast keeps its key and parameters so a language switch re-renders it. */
 let toastTimer = null;
-function showToast(msg, kind) {
+let toastState = null;
+
+function applyToast() {
   var el = $("toast");
-  el.textContent = msg;
-  el.className = "toast show" + (kind ? " " + kind : "");
-  if (toastTimer) clearTimeout(toastTimer);
-  toastTimer = setTimeout(function () { el.className = "toast" + (kind ? " " + kind : ""); }, 4200);
+  if (!el || !toastState) return;
+  el.textContent = toastState.key ? t(toastState.key, toastState.params) : toastState.text;
+  el.className = "toast" + (toastState.show ? " show" : "") +
+    (toastState.kind ? " " + toastState.kind : "");
 }
 
-/* ---------- modals ---------- */
-function openModal(id) {
-  var el = $(id);
-  if (el) el.hidden = false;
+function showToast(msg, kind, params, key) {
+  if (toastTimer) clearTimeout(toastTimer);
+  toastState = {
+    text: msg || "",
+    kind: kind || "",
+    params: params || null,
+    key: key || "",
+    show: true
+  };
+  applyToast();
+  toastTimer = setTimeout(function () {
+    toastTimer = null;
+    if (toastState) toastState.show = false;
+    applyToast();
+  }, 4200);
 }
-function closeModal(id) {
-  var el = $(id);
-  if (el) el.hidden = true;
-}
-function closeAll() {
-  closeModal("m-support");
+
+/* A new conversion must not show a stale success/failure toast from the
+   previous run while it is working or after it is stopped. */
+function hideToast() {
+  if (toastTimer) {
+    clearTimeout(toastTimer);
+    toastTimer = null;
+  }
+  if (toastState) toastState.show = false;
+  applyToast();
 }
 
 /* ---------- actions ---------- */
@@ -305,12 +485,13 @@ function onClear() {
 function onConvert() {
   if (state.busy) return;
   if (!state.files.length) {
-    showToast(t("toast.nofiles"), "bad");
+    showToast(t("toast.nofiles"), "bad", null, "toast.nofiles");
     return;
   }
   clearMarks();
   apiCall("start").then(function (res) {
     if (res && res.ok) {
+      hideToast();
       setBusy(true);
       kickPoll();
       return;
@@ -333,26 +514,12 @@ function onChooseOutput() {
     if (typeof path === "string" && path) {
       state.outDir = path;
       updateOutputButton();
-      showToast(t("toast.output"), "ok");
+      showToast(t("toast.output"), "ok", null, "toast.output");
     }
   });
 }
-function onOpenSupport() {
-  var modal = $("m-support");
-  if (modal && !modal.hidden) {
-    closeModal("m-support");
-    return;
-  }
-  updateDynamic();
-  openModal("m-support");
-}
-function onOpenSupportSite() {
-  apiCall("open_support");
-  closeModal("m-support");
-}
 function onOpenGitHub() {
   apiCall("open_github");
-  closeModal("m-support");
 }
 function onMin() { apiCall("minimize"); }
 function onClose() { apiCall("close"); }
@@ -368,6 +535,7 @@ function onLang() {
 /* ---------- busy / status ---------- */
 function setBusy(on) {
   state.busy = !!on;
+  document.body.classList.toggle("is-busy", state.busy);
   $("btn-convert").disabled = state.busy;
   $("btn-stop").disabled = !state.busy;
   $("btn-add").disabled = state.busy;
@@ -383,11 +551,16 @@ function handleEvent(ev) {
   switch (ev.type) {
     case "log": appendLog(ev.line); break;
     case "clear-log": clearLog(); break;
-    case "status": setStatus(ev.key, ev); break;
+    case "status":
+      setStatus(ev.key, ev);
+      if (ev.key === "st.stopped") haltStage();
+      break;
     case "progress": {
       var f = Math.max(0, Math.min(1, Number(ev.frac) || 0));
+      var pct = Math.round(f * 100);
       $("bar").style.width = (f * 100).toFixed(1) + "%";
-      $("pct").textContent = f > 0 ? Math.round(f * 100) + "%" : "";
+      $("pct").textContent = f > 0 ? pct + "%" : "";
+      $("progress").setAttribute("aria-valuenow", String(pct));
       break;
     }
     case "filetitle": $("filetitle").textContent = ev.text || ""; break;
@@ -403,8 +576,8 @@ function handleEvent(ev) {
     }
     case "busy": setBusy(ev.on); break;
     case "toast": {
-      var msg = ev.text ? ev.text : t(ev.key, ev);
-      showToast(msg, ev.kind || "");
+      var key = ev.key || "";
+      showToast(ev.text || (key ? t(key, ev) : ""), ev.kind || "", ev, key);
       break;
     }
     default: break;
@@ -454,11 +627,15 @@ function startApp(info) {
     state.lang = info.lang || "ar";
     state.files = Array.isArray(info.files) ? info.files : [];
     state.outDir = typeof info.out_dir === "string" ? info.out_dir : "";
+    var version = typeof info.version === "string" ? info.version : "";
+    var verEl = $("ver");
+    var sepEl = $("footsep");
+    if (verEl) verEl.textContent = version ? "v" + version : "";
+    if (sepEl) sepEl.hidden = !version;
   }
   applyLang();
   renderFiles();
   setBusy(false);
-  EDITION.onBoot(info);
   requestAnimationFrame(function () {
     requestAnimationFrame(function () { setTimeout(hideSplash, 200); });
   });
@@ -504,9 +681,6 @@ function bind() {
 
   $("btn-github").addEventListener("click", onOpenGitHub);
   $("btn-lang").addEventListener("click", onLang);
-  $("btn-support").addEventListener("click", onOpenSupport);
-  $("btn-support-site").addEventListener("click", onOpenSupportSite);
-  $("btn-star").addEventListener("click", onOpenGitHub);
   $("btn-min").addEventListener("click", onMin);
   $("btn-close").addEventListener("click", onClose);
 
@@ -516,15 +690,6 @@ function bind() {
   $("btn-stop").addEventListener("click", onStop);
   $("btn-open").addEventListener("click", onOpenFolder);
   $("btn-output").addEventListener("click", onChooseOutput);
-
-  document.querySelectorAll("[data-close]").forEach(function (b) {
-    b.addEventListener("click", function () { closeAll(); });
-  });
-  document.querySelectorAll(".overlay").forEach(function (o) {
-    o.addEventListener("mousedown", function (e) { if (e.target === o) closeAll(); });
-  });
-
-  EDITION.bind();
 }
 
 window.addEventListener("DOMContentLoaded", function () {

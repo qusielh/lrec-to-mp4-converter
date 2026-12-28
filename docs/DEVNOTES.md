@@ -7,12 +7,21 @@ here with a removal condition. If it is not listed, it will be forgotten.
 
 | Item | Why it exists | Location | Cleanup condition | Status |
 |---|---|---|---|---|
-| Full-sample render comparison | Prove indexed PNGs are pixel-identical to RGB PNGs on all 3,795 frames | `%TEMP%\opencode\l2m-audit\full_render_check.py` | Kept until the 1.2.2 release is published | `working` |
-| Encode determinism check | Compare two encodes of identical frames and WAV to explain the 8-byte and 115 KB size differences | `%TEMP%\opencode\l2m-audit\determinism.py` | Result recorded: run-to-run delta is 60 bytes; the 115 KB delta was the palette path, fixed with `format=rgb24` | `working` |
-| UI audit harness | Drive the real window for screenshots and lifecycle checks; replaces only the native file picker | `%TEMP%\opencode\l2m-audit\audit_launch.py`, `ui_audit.py`, `cdp.py` | Keep as a reusable audit kit; do not ship | `working` |
-| Packaged-exe drag and smoke harness | Reproduce the header drag, then drive the real native dialog, convert, and close through UI Automation | `%TEMP%\opencode\l2m-audit\drag_source_probe.ps1`, `drag_exe_probe.ps1`, `nc_drag_probe.ps1`, `exe_smoke_ui.ps1` | Keep until the next UI or pywebview change needs the same reproduction; do not ship | `working` |
+| UI state harness | Serve the real `ui/` assets to headless Edge/Chromium and assert computed colors, stage transitions, log kinds, row classes, language re-render, layout edges, and reduced-motion behavior (356/356 on 2026-12-28) | `tmp/ui-harness/check_ui.py` | Keep as the fast UI regression harness; delete `edge-profile/`, logs, and `__pycache__` after each run. Do not ship | `working` |
+| Real-window UI audit | Launch the production `l2m_ui.main()` through `launch_source.py` with an isolated profile and drive the real window for English/Arabic snapshots, drag, Stop, close, outputs, and ffprobe checks (375/375 on 2026-12-28; 0 CDP/JS errors) | `tmp/real-audit/launch_source.py`, `tmp/real-audit/real_audit.py` | Keep both scripts as the reusable real-window audit kit; delete `run-main/`, logs, `real_audit_report.json`, and `__pycache__` after recording evidence. Do not ship | `working` |
+| Packaged-build smoke harness | Silent-install `dist\installer\L2M_Setup.exe` into `tmp/pkg-smoke/run`, launch the installed exe with isolated APPDATA/LOCALAPPDATA/TEMP, then check install metadata, footer version, window size, synthetic header drag, the real native Open dialog, conversion, outputs, close cleanup, and silent uninstall (70/70 on 2026-12-28) | `tmp/pkg-smoke/smoke_pkg.ps1` | Keep for the next release or installer/pywebview change; delete `run/`, `report.json`, and logs after recording evidence. Do not ship | `working` |
+| Sample fixtures | Two real recordings used by the real-window audit and packaged smoke | `tmp/samples/CS301 - Lecture 01 - Introduction.lrec`, `tmp/samples/CS301 - Lecture 02 - Data Link Layer.lrec` | Keep while the harnesses run; gitignored, never commit | `working` |
 | Gap lab | Blind listening test for type-aware gap joining | Not built; design in `ROADMAP.md` | Becomes an experiment only after the candidate clips are cut | `planned` |
 | `tools/verify_lrec.py` | Packet/timestamp comparison against a reference MP4 | `tools/verify_lrec.py` | Replace with a maintained test or remove; it currently assumes a local `ffprobe.exe` that is no longer bundled | `deprecated` |
+
+Completed experiments removed on 2026-12-28, with their conclusions kept in
+`PERFORMANCE.md` and `STATE.md`: the full-sample render comparison (3,795 of
+3,795 frames pixel-identical), the encode determinism check (60-byte run-to-run
+delta; the 115 KB delta was the palette path, fixed with `format=rgb24`), and
+the 1.2.2 `%TEMP%` audit and drag harnesses (`full_render_check.py`,
+`determinism.py`, `audit_launch.py`, `ui_audit.py`, `cdp.py`,
+`drag_source_probe.ps1`, `drag_exe_probe.ps1`, `nc_drag_probe.ps1`,
+`exe_smoke_ui.ps1`). The 1.3.0 harnesses above replace them under `tmp/`.
 
 ## Bloat inventory
 
@@ -25,6 +34,7 @@ here with a removal condition. If it is not listed, it will be forgotten.
 | `notes/PLAN.md`, `notes/AUDIO.md` (workspace) | Original design notes outside the repo | Source material for `docs/ROADMAP.md` and `docs/AUDIO.md` | Keep as private notes; do not link from the public README |
 | `research/` (workspace) | Decompiled Linktivity classes and analysis | Reference for format questions | Keep outside the app repository |
 | `platform/` (workspace) | Website, worker, backend | Separate git repository | Do not mix with the app repository |
+| `tmp/` | Gitignored harnesses and scratch (`ui-harness`, `real-audit`, `pkg-smoke`, `samples`, build logs, test output) | Testing and release evidence only | Retain the harness scripts and sample fixtures listed under Experiments; delete run outputs, browser profiles, logs, and build logs after recording evidence |
 
 ## TODO / FIXME
 
@@ -44,12 +54,14 @@ follow-ups.
 - `L2M_DEBUG=1` enables WebView2 developer tools and browser accelerators. It
   must never be set in a shipped shortcut or installer. Remote debugging is a
   separate WebView2 browser argument; do not ship that either.
-- The audit harness (`audit_launch.py`, `ui_audit.py`, `enc_audit_launch.py`,
-  `enc_lifecycle.py`, `cdp.py`) replaces `Api.add_files`. It must not be
-  packaged.
-- The packaged-exe harness (`exe_smoke_ui.ps1`, `drag_exe_probe.ps1`,
-  `drag_source_probe.ps1`, `nc_drag_probe.ps1`) drives the real native dialog
-  and synthetic mouse input. It is a test tool, not part of the app.
+- The 1.3.0 harnesses (`tmp/ui-harness/check_ui.py`,
+  `tmp/real-audit/real_audit.py`, `tmp/real-audit/launch_source.py`,
+  `tmp/pkg-smoke/smoke_pkg.ps1`) are test tools, not part of the app. They
+  must not be packaged. The real-window audit replaces only `Api.add_files`;
+  the packaged smoke harness drives the real native Open dialog through
+  Win32 messages (`WM_CHAR` into the filename Edit, `BM_CLICK` on Open) and
+  records the drag check as skipped only when the interactive desktop is
+  locked.
 - `tools/` scripts contain absolute paths from older workspaces and are not
   part of the build.
 - The `notes/` and `research/` folders are outside the repository and must not
@@ -82,3 +94,20 @@ follow-ups.
 - 2026-12-06 - Rebuilt `dist/L2M.exe` and `dist/installer/L2M_Setup.exe` after
   the drag fix. They are build outputs, not committed. The canonical
   `C:\Users\Qusie\Desktop\L2M\L2M.exe` now matches the verified exe.
+- 2026-12-28 - Recorded the 1.3.0 UI redesign evidence: headless harness
+  356/356, real-window audit 375/375 with zero CDP/JS errors, packaged smoke
+  70/70, and four fresh 984x741 README captures promoted to `assets/`
+  (`screenshot.png` 156,181 B SHA-256
+  `E6E652C193654405BFA57B991206437388DF4654C68CA9CE8379992DEFFECFA6`;
+  `screenshot-ar.png` 153,499 B SHA-256
+  `92CCFFAE7A0AA1E5C7C4C9D037849C3AC57FCFA91D7639D45A1C99679AEC6168`;
+  `screenshot-progress.png` 191,067 B SHA-256
+  `F3EFC10758A95DB10F3799BB643BDF114D938D54B756FB89989CE822E6271679`;
+  `screenshot-progress-ar.png` 189,309 B SHA-256
+  `E772563252CB8FEEA27CD2CD7441A86AB1333DB4E5D363752D3C3D9EF6D42F7F`).
+- 2026-12-28 - Removed the stale `%TEMP%\opencode\l2m-audit` scratch tree
+  left from the 1.2.2 sessions (it held only 667 empty directories and no
+  files). The 1.3.0 harnesses live under `tmp/` instead.
+- 2026-12-28 - Replaced the canonical `C:\Users\Qusie\Desktop\L2M\L2M.exe`
+  with the verified 1.3.0 build (previous 1.2.2 exe SHA-256
+  `567914674A0C9D40B0328392352F2F896FC30E76689657563E69134506549EB7`).

@@ -6,7 +6,7 @@ UI = 'ui'
 
 
 def ui_datas(*names):
-    """Bundle the free edition front end."""
+    """Bundle the local front end."""
     out = []
     for n in names:
         src = os.path.join(UI, n)

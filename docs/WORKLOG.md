@@ -3,6 +3,108 @@
 Newest first. Append-only. Never rewrite history. One entry per meaningful
 change.
 
+## 2026-12-28 - 1.3.0: UI redesign, live stage pipeline, MIT license, SVU-style README
+
+- **Goal:** Ship L2M 1.3.0 with a slightly more colorful, sharper, and cleaner
+  interface (including the log and creative stages that light up), a README
+  modeled on SVU Sessions Launcher with no edition/donation/support wording,
+  freshly recaptured screenshots, a verified build, and a GitHub release,
+  without touching conversion behavior or output quality.
+- **Changes:**
+  - Redesigned `ui/style.css`, `ui/index.html`, `ui/app_common.js`, and
+    `ui/app.js`: vivid dark shell with layered indigo/cyan/violet/mint radial
+    gradients, spectrum top hairline, crisp borders, indigo brand mark, mint
+    done and red failure states, colored `.mp4` suffix chips, row state tints,
+    and a four-color progress bar.
+  - Added a live four-stage pipeline (Read, Frames, Audio, Encode) and the
+    activity log in one `.console` card. Stage transitions and log kinds are
+    derived in `ui/app_common.js` from the existing engine log prefixes;
+    `Done:` completes, `ERROR:` fails the active stage, Stop halts it, and
+    rows carry `is-active`/`is-done`/`is-fail` classes that survive language
+    re-renders. No engine or API changes (ADR-0012).
+  - Relicensed to MIT (`LICENSE`); removed the Support button and modal,
+    `DEFAULT_SUPPORT`, `support_url` config handling, and `Api.open_support`.
+    `Api` exposes exactly 17 methods; the only outbound action is the
+    hard-coded GitHub button (ADR-0011).
+  - Rewrote `README.md` in SVU style (screenshots at top, why it exists, what
+    it does, scope and limits, performance, security and privacy, technical
+    notes, AI-assistant disclosure, docs table, credits, MIT) with zero
+    matches for `free`, `support`, `donat`, `edition`, or `PolyForm`.
+  - Recaptured all four README screenshots at 984x741 from the real app
+    (`assets/screenshot.png`, `screenshot-ar.png`, `screenshot-progress.png`,
+    `screenshot-progress-ar.png`).
+  - Hygiene fixes: `hideToast()` clears a stale toast when a new conversion
+    starts; `<link rel="icon" href="data:,">` removes the favicon 404;
+    `_round_window` adds `DWMWA_COLOR_NONE` (attribute 34) for Windows 11;
+    webview background is `#070a12`; `boot()` returns `version` and the footer
+    renders `v1.3.0`.
+  - Version bumped to 1.3.0 in `l2m_ui.py`, `ui/index.html` (`?v=1.3.0`),
+    `version_info.txt`, and `installer/L2M.iss`; `L2M.spec` docstring and
+    installer header no longer say "free edition".
+  - Docs: appended ADR-0011 and ADR-0012; updated `ARCHITECTURE.md` (front
+    end row, 17-method API list, interface section, invariants, security
+    boundaries); refreshed `STATE.md`, `SECURITY.md`, `DEVNOTES.md`,
+    `INDEX.md`, `RELEASES.md`, and this entry.
+- **Why:** The 1.2.2 interface was flat and told the user nothing about the
+  current phase beyond raw log text. The hosted support platform was gone, so
+  the "free edition" label, Support button, and PolyForm license no longer
+  matched the product. Output settings and engine behavior were kept
+  byte-for-byte because output quality is a product promise.
+- **Files:** `l2m_ui.py`, `ui/app.js`, `ui/app_common.js`, `ui/index.html`,
+  `ui/style.css`, `LICENSE`, `README.md`, `assets/screenshot*.png` (4),
+  `version_info.txt`, `installer/L2M.iss`, `L2M.spec`, `docs/ARCHITECTURE.md`,
+  `docs/DECISIONS.md`, `docs/STATE.md`, `docs/WORKLOG.md`,
+  `docs/RELEASES.md`, `docs/SECURITY.md`, `docs/DEVNOTES.md`,
+  `docs/INDEX.md`. Build outputs `dist/L2M.exe` and
+  `dist/installer/L2M_Setup.exe` were rebuilt but are not committed.
+- **Commits:** pending commit. Nothing is pushed, tagged, or published at the
+  time of writing.
+- **Verification:**
+  - `python -m unittest discover -s tests -v` 14 tests OK;
+    `python -m py_compile l2m_engine.py l2m_ui.py l2m_cli.py`,
+    `node --check ui\app_common.js`, `node --check ui\app.js`, and
+    `git diff --check` exit 0.
+  - Headless UI harness `tmp/ui-harness/check_ui.py`: 356/356 checks passed.
+  - Real-window audit `tmp/real-audit/real_audit.py`: 375/375 checks passed,
+    0 failures, zero CDP errors, zero JavaScript errors; English/Arabic
+    ready/progress/done/stopped snapshots; drag dx=120 dy=60 from
+    `(208,208)` to `(328,268)`; outputs
+    `CS301 - Lecture 01 - Introduction.mp4` 1,550,151 bytes / 107.522 s /
+    38 video frames (H.264 High + AAC LC 48 kHz mono) and
+    `CS301 - Lecture 02 - Data Link Layer.mp4` 402,044 bytes / 20.053 s
+    (H.264 + AAC); both chat logs 54 bytes; Stop halted the Encode stage; close
+    during encode removed the `.part.mp4`, killed ffmpeg, left no temp folder,
+    and exited 0.
+  - Packaged exe 26,907,231 bytes, version 1.3.0.0, SHA-256
+    `D54698C5C273743385E762FAB29FF18F4ABB2AF7DDB96EACB7B8D48D62C63895`.
+    Packaged smoke `tmp/pkg-smoke/smoke_pkg.ps1`: 70/70 checks passed
+    (silent install, hash match, launch 3.5 s, footer v1.3.0, 984x741, drag
+    dx=120 dy=60, real native Open dialog, convert 2.64 s to `All done`,
+    402,044-byte / 20.053 s MP4, 54-byte TXT, clean `gui.json`, close exit
+    code 0, no ffmpeg/tsdecode, no `.part`/`l2m_*`/`_MEI*` leftovers, silent
+    uninstall removing files, Start Menu link, registry key, and folder).
+    The Open dialog step was fixed by typing the path with per-character
+    `WM_CHAR` into the filename Edit (so the common dialog's ComboBox sees
+    the edit notifications) before `BM_CLICK` on Open; `SetWindowText` alone
+    left the dialog ignoring Open. The drag check is recorded as skipped only
+    when the interactive desktop is locked.
+  - Installer `dist/installer/L2M_Setup.exe` 28,739,756 bytes, version
+    1.3.0.0, SHA-256
+    `0F620B41C273BA487DC8BED2A5D69DC4DBC2CE29A400F5BEB0D922972B41C032`;
+    ISCC exit 0; silent install produced the same exe hash, created the Start
+    Menu shortcut, skipped the desktop shortcut by default, and registered
+    `DisplayVersion 1.3.0`.
+  - Canonical `C:\Users\Qusie\Desktop\L2M\L2M.exe` replaced with the 1.3.0 exe
+    (hash matches `dist/L2M.exe`).
+  - README word check: zero matches for banned words; all relative links
+    resolve.
+- **Follow-ups:** commit, push, tag `v1.3.0`, and publish the GitHub release
+  with `L2M_Setup.exe`, `L2M.exe`, and `SHA256SUMS.txt` after explicit
+  approval; update the GitHub repository description to drop "Free"; ask the
+  owner to visually confirm the redesign, screenshots, and packaged app; keep
+  the published 1.2.2 release immutable.
+- **Source:** direct session work, 2026-12-28 [verified]
+
 ## 2026-12-06 - Window drag root cause and 1.2.2 release build
 
 - **Goal:** Find out why the packaged window did not move when dragged by its

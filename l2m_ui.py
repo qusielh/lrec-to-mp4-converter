@@ -3,7 +3,8 @@
 A thin, frameless pywebview shell around ``l2m_engine``. All of the Arabic /
 bidi text rendering is handled by the WebView2 (Chromium) engine, so mixed
 Arabic/Latin/number strings lay out correctly. The app is fully offline; the
-only network call is the optional support link opened from the Support button.
+only network action is opening the GitHub project page when the user clicks
+the GitHub button.
 """
 
 from __future__ import annotations
@@ -23,14 +24,13 @@ import webview
 import l2m_engine as engine
 
 GITHUB_URL = "https://github.com/qusielh/lrec-to-mp4-converter"
-DEFAULT_SUPPORT = "https://l2m-platform.qusielh.workers.dev"
 
 # WebView2 keeps a disk cache for the local HTTP server. Without a changing
 # query string, an updated install can keep running last version's JavaScript:
 # the server sends the new file, but the browser answers from cache. Keep this
 # in step with the version in `version_info.txt` and `installer/L2M.iss`, and
 # with the `?v=` values in `ui/index.html`.
-APP_VERSION = "1.2.2"
+APP_VERSION = "1.3.0"
 
 FROZEN = getattr(sys, "frozen", False)
 BASE = Path(sys._MEIPASS) if FROZEN else Path(__file__).resolve().parent
@@ -178,9 +178,15 @@ def _round_window(hwnd: int) -> None:
     if os.name != "nt" or not hwnd:
         return
     try:
+        # Windows 11 rounds the frameless window at the DWM level. Hide the
+        # default system border so the dark gutter inside the page owns the
+        # visible edge; the attribute is unknown on Windows 10 and ignored.
         pref = ctypes.c_int(2)  # DWMWCP_ROUND
         ctypes.windll.dwmapi.DwmSetWindowAttribute(
             ctypes.c_void_p(hwnd), 33, ctypes.byref(pref), ctypes.sizeof(pref))
+        border = ctypes.c_int(0xFFFFFFFE)  # DWMWA_COLOR_NONE
+        ctypes.windll.dwmapi.DwmSetWindowAttribute(
+            ctypes.c_void_p(hwnd), 34, ctypes.byref(border), ctypes.sizeof(border))
     except Exception:
         pass
 
@@ -194,12 +200,6 @@ class Api:
         self.add_dir = cfg.get("add_dir") if isinstance(cfg.get("add_dir"), str) else ""
         self.convert_dir = (cfg.get("convert_dir")
                             if isinstance(cfg.get("convert_dir"), str) else "")
-        support = cfg.get("support_url")
-        # The config is a local text file; do not let a stray or edited value
-        # hand an arbitrary scheme (file:, javascript:) to the default browser.
-        self.support_url = (support if isinstance(support, str) and
-                            support.lower().startswith(("https://", "http://"))
-                            else DEFAULT_SUPPORT)
         self.files: list[dict] = []
         self.busy = False
         self.cancelled = False
@@ -234,6 +234,7 @@ class Api:
             "lang": self.lang,
             "files": [f["name"] for f in self.files],
             "out_dir": self._out_dir(),
+            "version": APP_VERSION,
         }
 
     def set_lang(self, lang: str):
@@ -457,13 +458,6 @@ class Api:
                 pass
         return True
 
-    def open_support(self):
-        try:
-            webbrowser.open(self.support_url)
-        except Exception:
-            pass
-        return True
-
     def open_github(self):
         try:
             webbrowser.open(GITHUB_URL)
@@ -546,7 +540,7 @@ def main():
         min_size=(820, 700),
         frameless=True,
         easy_drag=False,
-        background_color="#0e1322",
+        background_color="#070a12",
         text_select=False,
     )
     api._window = window

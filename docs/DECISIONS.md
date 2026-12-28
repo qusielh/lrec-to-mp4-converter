@@ -336,3 +336,106 @@ Append-only. One entry per decision. Supersede, never delete.
 - **Evidence:** Source and packaged-exe drag probes both moved the window
   120x60 px on 2026-12-06; `ui/index.html` (drag region), `ui/app_common.js`
   (class toggle only), `l2m_ui.py` (no `start_drag`); `docs/AUDIT.md`.
+
+## ADR-0011 - Relicense under MIT and remove the support surface
+
+- **Date:** 2026-12-28
+- **Status:** accepted
+- **Supersedes:** ADR-0007 (the config support URL is removed, so its
+  validation rule no longer applies)
+- **Context:** 1.2.2 shipped under the PolyForm Noncommercial License with a
+  "free edition" label and an optional Support button. The button opened a
+  `support_url` from `gui.json` or the `DEFAULT_SUPPORT` platform page, and the
+  README mentioned donations and commercial licensing. By 1.3.0 the hosted
+  platform was gone, and the app is a single-purpose offline converter with
+  no paid tier to separate from a "free edition".
+- **Options considered:**
+  1. Keep PolyForm and the support button - pros: no license change; cons:
+     a dead external link, confusing "free edition" wording, and noncommercial
+     restrictions on a small local utility.
+  2. Keep PolyForm, remove only the support button - pros: smaller diff; cons:
+     the licensing mismatch stays.
+  3. Relicense under MIT and remove the support surface - pros: simple,
+     permissive license that matches the project's intent; no outbound link
+     the user did not ask for; less code; cons: commercial reuse is allowed and
+     the support entry point is gone.
+- **Decision:** Replace the PolyForm license with the MIT License. Delete
+  `DEFAULT_SUPPORT`, the `support_url` config handling, `Api.open_support`,
+  the Support button and its modal, related CSS and translation strings, and
+  the "(free edition)" wording in the installer script, spec docstring, and
+  README. The only outbound action left is the title-bar GitHub button, which
+  opens the hard-coded `GITHUB_URL`. Inno Setup's `AppSupportURL` metadata
+  still points at the GitHub issues page; it is installer metadata, not an
+  app surface.
+- **Why:** MIT is the simplest honest license for a local utility. Removing
+  the support surface also removes a config-dependent outbound URL and the
+  last place the app claimed an edition or a paid tier. No conversion feature
+  or output changes.
+- **Consequences:** Anyone may use, modify, and redistribute L2M under MIT,
+  including commercially, provided the copyright and license notice stay.
+  Existing `gui.json` files may still contain a `support_url` key; it is never
+  read and is harmless. The API surface is fixed at 17 methods, and the real
+  UI audit asserts that `free`, `support`, `donate`, and `edition` do not
+  appear in the rendered window. `README.md` contains none of those words.
+- **What would change our mind:** A hosted service or paid offering attached
+  to the app, or a reason to restrict redistribution again.
+- **Evidence:** `LICENSE` (MIT); `l2m_ui.py` (`Api` methods); `ui/index.html`,
+  `ui/app_common.js`, `ui/style.css`; `README.md`; `installer/L2M.iss`;
+  `L2M.spec`; `version_info.txt`; 2026-12-28 UI audit `apiKeys` list and
+  `words` snapshot.
+
+## ADR-0012 - Derive the live stage pipeline from the engine log
+
+- **Date:** 2026-12-28
+- **Status:** accepted
+- **Supersedes:** none
+- **Context:** The 1.2.2 interface was one dark flat window with a plain log
+  box under a static "LOG" header. Nothing told the user which conversion
+  phase was running except the changeless busy status and the raw log text.
+  The owner asked for the interface to be slightly more colorful, sharper,
+  and cleaner, including the log, with stages that light up in a creative
+  way. The engine already emits a fixed set of phase lines, and the change
+  was meant to stay UI-only.
+- **Options considered:**
+  1. Add structured stage events to the engine and bridge - pros: exact
+     phase state and sub-step progress; cons: changes the engine and API
+     surface, larger test matrix, and risks touching the conversion path for
+     a presentation feature.
+  2. Derive stage state in the front end from the existing log prefixes -
+     pros: zero engine and IPC changes, the log is already the single source
+     of truth, works for every failure and stop path the engine reports;
+     cons: the mapping is coupled to the log wording.
+  3. CSS-only decoration - pros: smallest diff; cons: no real state, stages
+     would not reflect progress or failure.
+- **Decision:** Put four fixed stages (Read, Frames, Audio, Encode) and the
+  activity log in one `.console` card. The front end maps existing log lines
+  to stage transitions and log kinds:
+  `Reading ` -> `read` active; `Saving screen changes` -> `render`;
+  `Decoding audio` -> `audio`; `Writing MP4` -> `encode`;
+  `Done:` -> all done; `ERROR:` -> active stage failed; the `st.stopped`
+  status halts the active stage. Every log line gets `data-kind` (`read`,
+  `render`, `detail`, `audio`, `encode`, `done`, `ok`, `warn`, `error`,
+  `info`) that colors its marker and text. File rows mirror their dot state
+  with `is-active`, `is-done`, or `is-fail` classes that tint the row,
+  border, and `.mp4` chip and survive a language re-render.
+- **Why:** The engine log lines already drive every conversion outcome, so
+  deriving stage state keeps the engine and bridge untouched and cannot
+  disagree with the log. The design stays LTR in both languages with Arabic
+  text laid out RTL, re-translates stage labels and the empty-log hint when
+  the language changes, and respects `prefers-reduced-motion`.
+- **Consequences:** The log prefixes in `l2m_engine.py` are now a UI
+  contract. Any change to `Reading `, `Saving screen changes`, `Decoding
+  audio`, `Writing MP4`, `Done:`, `Chat log:`, `Saved as `, `ERROR:`, or the
+  indented detail line requires updating `noteStageFromLog` and `logKind` in
+  `ui/app_common.js`, plus the UI checks. The palette uses layered
+  indigo/cyan/violet/mint gradients, crisp borders, and a spectrum top
+  hairline instead of flat panels, with a four-color progress bar.
+- **What would change our mind:** The engine starts emitting structured phase
+  events, or a stage needs its own sub-step progress that cannot be inferred
+  from one log line.
+- **Evidence:** `ui/index.html` (`.console`, `.stages`, `.stage`),
+  `ui/app_common.js` (`STAGE_ORDER`, `noteStageFromLog`, `logKind`,
+  `STAGE` transitions), `ui/style.css` (stage hues, `.logline[data-kind]`,
+  row state tints, reduced-motion block); headless harness 356/356 and
+  real-window audit 375/375 on 2026-12-28 with English and Arabic snapshots;
+  recaptured 984x741 screenshots in `assets/`.

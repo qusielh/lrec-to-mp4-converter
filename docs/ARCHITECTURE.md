@@ -20,7 +20,7 @@ external programs.
 | `l2m_engine.py` | Parse `.lrec`, render frames, decode/mix voice, write chat log, run ffmpeg, choose safe output names | `l2m_engine.py` |
 | `l2m_ui.py` | pywebview window, JS API, config, clipboard, window rounding and drag-region wiring, conversion thread, shutdown | `l2m_ui.py` |
 | `l2m_cli.py` | Two-argument converter for scripts and manual checks | `l2m_cli.py` |
-| Front end | Bilingual UI, file list, progress, log, language switch, support dialog | `ui/index.html`, `ui/app_common.js`, `ui/app.js`, `ui/style.css` |
+| Front end | Bilingual UI, file list, progress, stage pipeline, activity log, language switch | `ui/index.html`, `ui/app_common.js`, `ui/app.js`, `ui/style.css` |
 | Tests | Parser, naming, chat, audio schedule, PNG regression | `tests/test_engine.py` |
 | Installer | Inno Setup packaging and WebView2 prerequisite | `installer/L2M.iss` |
 | Bundled tools | TrueSpeech decoder and ffmpeg | `bin/tsdecode.exe`, `bin/ffmpeg.exe` |
@@ -97,13 +97,50 @@ window.
 
 ### UI bridge
 
-The front end calls Python through `window.pywebview.api`. The API pushes
-events into a `queue.Queue`; the front end polls `poll_events` every 140 ms
-while busy and every 700 ms while idle. Events are dictionaries with a `type`:
-`status`, `progress`, `log`, `fstate`, `busy`, `outdir`, `filetitle`,
+The front end calls Python through `window.pywebview.api`. The API exposes 17
+methods: `add_files`, `boot`, `cancel`, `choose_output_dir`, `clear_files`,
+`close`, `copy_text`, `get_clipboard`, `minimize`, `on_window_closing`,
+`open_folder`, `open_github`, `poll_events`, `remove_file`, `rename_file`,
+`set_lang`, and `start`. There is no support or donation endpoint. The API
+pushes events into a `queue.Queue`; the front end polls `poll_events` every
+140 ms while busy and every 700 ms while idle. Events are dictionaries with a
+`type`: `status`, `progress`, `log`, `fstate`, `busy`, `outdir`, `filetitle`,
 `clear-log`, `toast`. Status events carry a translation key and parameters, not
 a rendered string, so the front end can re-translate the current state when the
 language changes.
+
+### Interface
+
+The window is a frameless 1000x780 pywebview window (984x741 outer size at
+96 DPI) loading the bundled local page `ui/index.html?v=<APP_VERSION>`. The
+layout stays LTR in both languages; Arabic text runs RTL inside it. The
+interface has four areas: a title bar with the brand mark, GitHub, language,
+minimize, and close buttons; a recordings list whose rows hold a state dot, an
+editable output name, a colored `.mp4` chip, and a remove button; a convert
+action row with the Convert, Stop, Open folder, and output-folder buttons plus
+the status text; and a single `.console` card that combines the four-stage
+pipeline with the activity log, above a footer with the version.
+
+The stage pipeline (`Read`, `Frames`, `Audio`, `Encode`) is display-only. The
+front end derives its state from the engine's existing log lines, which remain
+the single source of truth: `Reading ` resets and activates Read; `Saving
+screen changes` advances to Frames; `Decoding audio` to Audio; `Writing MP4`
+to Encode; `Done:` marks every stage done; `ERROR:` marks the active stage
+failed; and the `st.stopped` status halts the active stage with amber pause
+bars. Completed stages show a check, the active stage gets a glowing node and
+an expanding ring, connector rails light between completed stages, and the
+stage labels keep their per-stage hue (`read` cyan, `render` violet, `audio`
+amber, `encode` pink). The stage labels, the console aria label, and the
+empty-log hint are localized and re-render on a language switch mid-run.
+
+Each log line is appended as a `.logline` element with a `data-kind` attribute
+(`read`, `render`, `detail`, `audio`, `encode`, `done`, `ok`, `warn`,
+`error`, `info`) so phase lines, detail lines, the chat-log result, saved-name
+warnings, and errors are visually distinct. The log keeps at most 400 lines
+and stays pinned to the bottom only when the user has not scrolled up. File
+rows carry `is-active`, `is-done`, or `is-fail` in addition to the dot state,
+and the classes survive a language re-render because `markFile` reads
+`state.marks`.
 
 ## Invariants
 
@@ -126,6 +163,13 @@ language changes.
   kills `CURRENT["proc"]`, and joins the conversion thread.
 - **UI assets are versioned.** The page and every asset carry the same `?v=`
   value, so a browser cache cannot mix two releases.
+- **Stage state follows the engine log.** `noteStageFromLog` and `logKind` in
+  `ui/app_common.js` are the only mapping from engine log lines to the stage
+  pipeline and log colors. Changing a phase prefix in `l2m_engine.py` without
+  updating that mapping leaves the pipeline stuck on an earlier stage.
+- **A new conversion clears the previous toast.** `hideToast()` runs when
+  `start` accepts a run, so an earlier "converted" or failure toast cannot be
+  mistaken for the new run's result.
 
 ## Failure modes
 
@@ -157,11 +201,12 @@ language changes.
 ## Security boundaries
 
 - `.lrec` files are untrusted input and are parsed with explicit limits.
-- `gui.json` is a local file and is validated before use; only `http(s)` is
-  accepted for the support URL.
+- `gui.json` is a local file and is validated before use. It stores only the
+  language and last folders; a legacy `support_url` key is ignored.
 - The local HTTP server serves the bundled UI only. The app does not load
-  remote pages in the webview, and remote debugging is disabled unless
-  `L2M_DEBUG` is set for development.
+  remote pages in the webview, and developer tools are disabled unless
+  `L2M_DEBUG` is set for development. The only outbound action is the GitHub
+  button, which opens the hard-coded repository URL in the default browser.
 - Output paths are constructed from sanitized names and never overwrite an
   existing file.
 - The bundled binaries are the only executable code invoked by the engine, and
