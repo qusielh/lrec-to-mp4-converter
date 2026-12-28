@@ -57,8 +57,8 @@ change.
   `docs/RELEASES.md`, `docs/SECURITY.md`, `docs/DEVNOTES.md`,
   `docs/INDEX.md`. Build outputs `dist/L2M.exe` and
   `dist/installer/L2M_Setup.exe` were rebuilt but are not committed.
-- **Commits:** pending commit. Nothing is pushed, tagged, or published at the
-  time of writing.
+- **Commits:** `f16e192` (release commit; local, not pushed or tagged). This
+  hash line is recorded by a docs-only follow-up commit.
 - **Verification:**
   - `python -m unittest discover -s tests -v` 14 tests OK;
     `python -m py_compile l2m_engine.py l2m_ui.py l2m_cli.py`,

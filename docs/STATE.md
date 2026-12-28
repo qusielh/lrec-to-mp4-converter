@@ -1,7 +1,7 @@
 # State
 
 - **Profile:** product
-- **Last verified:** 2026-12-28 on the 1.3.0 tree and packaged build (headless UI harness 356/356, real-window audit 375/375, 14 unit tests, packaged exe and installer smoke 70/70; release commit pending)
+- **Last verified:** 2026-12-28 on the 1.3.0 build (headless UI harness 356/356, real-window audit 375/375, 14 unit tests, packaged exe and installer smoke 70/70; release commit `f16e192`; not pushed or tagged)
 - **Overall status:** working
 
 Current truth only. History belongs in `WORKLOG.md`; rationale belongs in
@@ -151,14 +151,16 @@ belongs in `AUDIT.md`.
   docs commits `3d1b1ff` and `29aa74b` (tag `v1.2.2`), with `b00de76` linking
   the published release. Release URL:
   https://github.com/qusielh/lrec-to-mp4-converter/releases/tag/v1.2.2
-- Version 1.3.0 is built and verified locally as of 2026-12-28. The release
-  commit is pending; nothing is pushed, tagged, or published yet.
+- Version 1.3.0 is built, verified, and committed locally as `f16e192` on
+  `main` as of 2026-12-28. Nothing is pushed or tagged yet; this hash line is
+  recorded by a docs-only follow-up commit. The tag, push, and release
+  publication wait for explicit approval.
 
 ## Next actions
 
-1. Commit the 1.3.0 release (code, UI, README, assets, LICENSE, docs), then
-   push, tag `v1.3.0`, and publish the GitHub release with `L2M_Setup.exe`,
-   `L2M.exe`, and `SHA256SUMS.txt` after explicit approval.
+1. Push `main`, tag `v1.3.0` on the hash-record docs commit, and publish the
+   GitHub release with `L2M_Setup.exe`, `L2M.exe`, and `SHA256SUMS.txt` after
+   explicit approval; update the GitHub repository description to drop "Free".
 2. Ask the owner to visually confirm the redesigned UI, the four recaptured
    screenshots, and the packaged app; automated checks do not replace that.
 3. Keep the published 1.2.2 release immutable; fix forward with a higher
@@ -202,5 +204,5 @@ belongs in `AUDIT.md`.
 - **Read first:** `INDEX.md`, then this file, then `DECISIONS.md` (ADR-0011 and
   ADR-0012 for the 1.3.0 changes).
 - **Next command:** `python -m unittest discover -s tests -v`
-- **Blocked by:** nothing for development. The 1.3.0 release publication
-  awaits explicit approval; the release commit is pending.
+- **Blocked by:** nothing for development. The 1.3.0 push, tag, and release
+  publication await explicit approval and are the remaining steps.

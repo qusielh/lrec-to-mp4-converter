@@ -3,13 +3,13 @@
 Newest first. Each entry matches a tag and lists the commits that were
 promoted. A published release is immutable; fix forward with a higher version.
 
-## v1.3.0 - 2026-12-28 - built and verified, commit pending
+## v1.3.0 - 2026-12-28
 
-- **Status:** built and verified on 2026-12-28; commit pending. Not yet pushed,
-  tagged, or published; publication requires explicit approval.
+- **Status:** built, verified, and committed locally on `main` as `f16e192`
+  on 2026-12-28; no tag, push, or GitHub release yet.
 - **Tag:** `v1.3.0` (not created yet; do not create without explicit approval)
-- **Commits:** uncommitted at the time of writing; HEAD is `b00de76` (the
-  commit that linked the published 1.2.2 release)
+- **Commits:** `f16e192` (release commit; local). This hash line is recorded by
+  a docs-only follow-up commit.
 - **Changes:**
   - Redesigned the interface: vivid dark shell with layered
     indigo/cyan/violet/mint radial gradients, a spectrum top hairline, crisp
